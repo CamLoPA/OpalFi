@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 
-from m8_widar import load_config, train
+from MotionQ import load_config, train
 
 
 def main() -> None:
