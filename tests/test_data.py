@@ -5,7 +5,7 @@ import pytest
 import torch
 from scipy.io import savemat
 
-from m8_widar.data import WidarMatDataset, parse_widar_mat_name
+from MotionQ.data import WidarMatDataset, parse_widar_mat_name
 
 
 def _write(root, name: str, offset: float = 0.0) -> None:
