@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import argparse
 
-from m8_widar.config import load_config
-from m8_widar.data import build_datasets
+from MotionQ.config import load_config
+from MotionQ.data import build_datasets
 
 
 def _describe(name: str, dataset) -> None:
