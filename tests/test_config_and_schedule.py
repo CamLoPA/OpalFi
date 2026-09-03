@@ -5,7 +5,7 @@ from pathlib import Path
 import torch
 from torch.optim.lr_scheduler import MultiStepLR
 
-from m8_widar.config import load_config
+from MotionQ.config import load_config
 
 
 def test_example_config_has_selected_m8_settings() -> None:
