@@ -1,4 +1,4 @@
-"""Classification and single-retained-link objective for M8."""
+"""Classification and single-retained-link objective."""
 
 from __future__ import annotations
 
