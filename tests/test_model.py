@@ -6,8 +6,8 @@ from types import MethodType
 import pytest
 import torch
 
-from m8_widar.losses import m8_training_loss
-from m8_widar.model import (
+from MotionQ.losses import m8_training_loss
+from MotionQ.model import (
     HardHarmonicStage2,
     M8Widar,
     anchor_degrees,
