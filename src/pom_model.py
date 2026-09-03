@@ -46166,9 +46166,10 @@ def pom_model_from_config(
         num_operator_particles=int(config.get("pom_operator_particles", 4)),
         num_motion_atoms=int(config.get("pom_motion_atoms", 4)),
         motion_steps=int(config.get("pom_motion_steps", 28)),
-        position_bounds=tuple(tuple(row) for row in config.get(
-            "pom_position_bounds", [[-2.25, 0.25], [-2.25, 0.25]]
-        )),
+        # Retained only as an inert compatibility buffer in the frozen core.
+        # MotionQ's operator generator derives its center and scale from the
+        # active Tx/Rx layout and never reads a global position box.
+        position_bounds=((-2.25, 0.25), (-2.25, 0.25)),
         carrier_frequency_hz=float(config.get("carrier_frequency_hz", 5.825e9)),
         max_speed_m_s=float(config.get("pom_max_speed_m_s", 2.5)),
         doppler_min_hz=float(config.get("pom_doppler_min_hz", -60.0)),
