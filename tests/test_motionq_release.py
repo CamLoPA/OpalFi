@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import torch
+import yaml
+
+from MotionQ.model import HardHarmonicStage2, anchor_degrees, verify_frame_equivariance
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_frozen_training_and_model_core_are_exact_copies() -> None:
+    record = json.loads((ROOT / "REPRODUCIBILITY.json").read_text(encoding="utf-8"))
+    assert sha256(ROOT / "training.py") == record["training_core_sha256"]
+    assert sha256(ROOT / "src" / "pom_model.py") == record["model_core_sha256"]
+    assert sha256(ROOT / "src" / "research_data_loader.py") == record["data_loader_sha256"]
+
+
+def test_public_configuration_is_the_final_h4_protocol() -> None:
+    config = yaml.safe_load((ROOT / "configs" / "widar_w2_o1.yaml").read_text())
+    assert config["pom_operator_particles"] == 4
+    assert config["pom_crossfit_weight"] == 0.35
+    assert config["pom_loo_objective"] == "each_fold_retains_exactly_one_link"
+    assert config["pom_motion_geometry_conditioning"] == "hard_harmonic_no_free_branch"
+    assert config["pom_diversity_loss_weight"] == 0.0
+    assert config["target_report_start_step"] == 12168
+    assert config["target_report_epochs"] == 5
+
+
+def test_widar_h4_anchor_centers() -> None:
+    assert anchor_degrees(4, (-45.0, 135.0)) == (-22.5, 22.5, 67.5, 112.5)
+
+
+def test_canonical_frame_equivariance() -> None:
+    verify_frame_equivariance()
+
+
+def test_hard_stage2_has_no_coordinate_free_path() -> None:
+    layer = HardHarmonicStage2(7)
+    signal = torch.randn(2, 4, 3, 7)
+    zero_projection = torch.zeros(2, 4, 3, 2)
+    output = layer(torch.cat((signal, zero_projection), dim=-1))
+    assert torch.count_nonzero(output) == 0
+
+
+def test_public_tree_does_not_use_old_package_name() -> None:
+    old_name = "m8" + "_widar"
+    for path in ROOT.rglob("*"):
+        if path.is_file() and path.suffix.lower() in {".py", ".md", ".toml", ".yaml", ".json"}:
+            assert old_name not in path.read_text(encoding="utf-8", errors="ignore").lower()
