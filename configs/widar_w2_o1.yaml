@@ -1,0 +1,184 @@
+experiment_name: motionq_widar_w2_o1_seed1111
+data_input_mode: precomputed_ratio_dfs
+mat_variable_name: csiadata
+precomputed_ratio_dfs_path: /path/to/precomputed/Widar
+train_split:
+  user:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+  gesture:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  location:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  orientation:
+  - 2
+  - 3
+  - 4
+  - 5
+  repetition:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+val_split:
+  user:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+  gesture:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  location:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  orientation:
+  - 2
+  repetition:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+test_split:
+  user:
+  - 10
+  - 11
+  - 12
+  - 13
+  - 14
+  - 15
+  - 16
+  - 17
+  gesture:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  location:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  orientation:
+  - 1
+  repetition:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+gesture_list:
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+train_antenna_layouts:
+- - 1
+  - 2
+- - 2
+  - 3
+test_antenna_pairs:
+- 2
+- 5
+precomputed_branch: both
+precomputed_ap_mode: single
+precomputed_ap_size:
+- 60
+- 224
+precomputed_ap_single_source: amp_phase
+precomputed_dfs_size:
+- 121
+- 224
+precomputed_dfs_rows: 121
+dfs_pseudo_rgb_mode: single
+apply_per_channel_normalize: true
+apply_imagenet_normalize: false
+pretrained: true
+batch_size: 32
+max_train_steps: 13520
+eval_every_steps: 338
+learning_rate: 0.0001
+weight_decay: 0.0001
+lr_milestones_steps:
+- 3380
+- 8450
+lr_gamma: 0.1
+device: cuda
+num_workers: 16
+train_num_workers: 16
+eval_num_workers: 6
+prefetch_factor: 2
+seed: 1111
+output_dir: outputs/widar_w2_o1/seed_1111
+carrier_frequency_hz: 5825000000.0
+save_final_checkpoint: false
+save_checkpoint_steps: []
+source_selection_start_step: 12168
+eval_start_step: 12168
+target_report_start_step: 12168
+target_report_epochs: 5
+checkpoint_policy: final_only
+num_antenna_pairs: 2
+num_classes: 6
+pom_operator_particles: 4
+pom_motion_atoms: 2
+pom_motion_steps: 28
+pom_motion_classifier_mode: carrier_split_central_moments
+pom_motion_generator_mode: flat
+pom_motion_fusion_mode: mean
+pom_max_speed_m_s: 2.5
+pom_doppler_min_hz: -60.0
+pom_doppler_max_hz: 60.0
+pom_doppler_bins: 121
+pom_doppler_sigma_hz: 2.0
+pom_projection_error_mode: raw_dfs
+pom_diversity_loss_weight: 0.0
+pom_use_geometry_in_motion: true
+pom_crossfit_cvar: true
+pom_crossfit_weight: 0.35
+pom_crossfit_projection_weight: 0.0
+pom_crossfit_temperature: 0.2
+pom_motion_parameterization_mode: independent_velocity
+pom_motion_atom_distribution_mode: carrier_split_measure
+pom_projection_renderer_mode: atom_mixture
+disable_source_validation: true
+precomputed_amp_rows: 30
+precomputed_phase_rows: 30
+precomputed_phase_row_start: 30
+primary_test_name: primary
+pom_robust_rho: 0.0
