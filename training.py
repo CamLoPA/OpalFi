@@ -1542,12 +1542,10 @@ def losses(
     if projection_sample_weight is not None:
         projection_per_sample = projection_per_sample * projection_sample_weight
     projection = projection_per_sample.mean()
-    diversity = output.diversity_loss
     total = (
         float(config.get("pom_supervised_classification_weight", 1.0))
         * supervised_classification
         + float(config.get("pom_projection_loss_weight", 0.0)) * projection
-        + float(config.get("pom_diversity_loss_weight", 0.01)) * diversity
     )
     if output.conditional_innovation_reconstruction_loss is not None:
         total = total + float(
@@ -1630,7 +1628,7 @@ def losses(
             config.get("pom_task_restricted_semantic_weight", 0.0)
         ) * witness_semantic
     output.restricted_witness_semantic_loss = witness_semantic.detach()
-    return total, classification, projection, diversity
+    return total, classification, projection
 
 
 def joint_observable_motion_envelope_loss(
@@ -7583,56 +7581,6 @@ def projective_prony_posterior_inclusion_loss(
     return torch.stack(losses).mean()
 
 
-def crosslink_predictive_reliability(
-    model,
-    folds: list[POMOutput],
-    x_dfs: torch.Tensor,
-    config: dict,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Test whether each held-out DFS contains aligned shared-motion evidence.
-
-    The motion/operator candidates inferred without link i are kept fixed.  A
-    held-out observation is reliable only when its correctly aligned DFS is
-    explained better than a deterministic time-shifted counterfactual.  This
-    is label-free and cannot reward static/background spectra, whose temporal
-    shift is indistinguishable from the original observation.
-    """
-    if not folds:
-        empty = x_dfs.new_zeros(x_dfs.shape[0], 0)
-        return empty, empty
-    target = model._target_dfs_distribution(x_dfs)
-    shift = max(1, target.shape[-2] // int(config.get("v711_shift_divisor", 3)))
-    counterfactual = torch.roll(target, shifts=shift, dims=-2)
-    energy_temperature = max(
-        float(config.get("v711_energy_temperature", 0.01)), 1e-5
-    )
-    gate_scale = max(float(config.get("v711_gate_scale", 0.01)), 1e-5)
-    reliabilities = []
-    gaps = []
-
-    def set_energy(errors: torch.Tensor) -> torch.Tensor:
-        return -energy_temperature * (
-            torch.logsumexp(-errors / energy_temperature, dim=1)
-            - math.log(errors.shape[1])
-        )
-
-    for held_out, output in enumerate(folds):
-        with torch.no_grad():
-            wrong_per_link = model._per_link_projection_error(
-                output.predicted_dfs.detach(), counterfactual
-            )
-            wrong_errors = wrong_per_link[..., held_out]
-            true_energy = set_energy(output.projection_errors.detach())
-            wrong_energy = set_energy(wrong_errors)
-            gap = wrong_energy - true_energy
-            # A tie is zero evidence, not 50% confidence.  Positive gaps are
-            # smoothly calibrated without using labels or target accuracy.
-            reliability = (2.0 * torch.sigmoid(gap / gate_scale) - 1.0).clamp(0.0, 1.0)
-        reliabilities.append(reliability)
-        gaps.append(gap)
-    return torch.stack(reliabilities, dim=1), torch.stack(gaps, dim=1)
-
-
 def crosslink_temporal_contrast_loss(
     model,
     folds: list[POMOutput],
@@ -7835,62 +7783,9 @@ def crossfit_tail_loss(
             "'observability_budget' or 'observability_gated_consistency'; "
             f"got {semantic_mode!r}."
         )
-    projection_weight = float(config.get("pom_crossfit_projection_weight", 2.0))
     classification_weight = float(
         config.get("pom_crossfit_classification_weight", 1.0)
     )
-    reliability = None
-    if bool(config.get("v711_crosslink_reliability", False)):
-        if model is None or x_dfs is None:
-            raise ValueError("V7.11 reliability requires model and x_dfs.")
-        reliability, gaps = crosslink_predictive_reliability(
-            model, folds, x_dfs, config
-        )
-        model.v711_last_reliability = reliability.mean().detach()
-        model.v711_last_gap = gaps.mean().detach()
-    crossfit_error_mode = config.get("pom_crossfit_projection_error_mode")
-    target_dfs = None
-    if crossfit_error_mode is not None:
-        if model is None or x_dfs is None:
-            raise ValueError(
-                "A separate crossfit projection error requires model and x_dfs."
-            )
-        target_dfs = model._target_dfs_distribution(x_dfs)
-
-    observability_gate = None
-    if bool(config.get("pom_crossfit_observability_gate", False)):
-        if model is None or pair_ids is None:
-            raise ValueError(
-                "Crossfit observability gating requires model and pair_ids."
-            )
-        gate_mode = str(config.get("pom_observability_gate_mode", "direct"))
-        if gate_mode == "effective":
-            raw_gate = torch.stack(
-                [
-                    effective_loo_observability(model, fold, pair_ids)[:, held_out]
-                    for held_out, fold in enumerate(folds)
-                ],
-                dim=1,
-            )
-        elif gate_mode == "direct":
-            raw_gate = loo_geometry_observability(model, pair_ids)
-        else:
-            raise ValueError(
-                "pom_observability_gate_mode must be 'direct' or 'effective'."
-            )
-        threshold = float(config.get("pom_crossfit_observability_threshold", 0.15))
-        raw_gate = torch.where(
-            raw_gate >= threshold, raw_gate, torch.zeros_like(raw_gate)
-        )
-        # Preserve the average physical-loss scale while allocating it only to
-        # folds whose remaining views constrain 2-D motion.  When every fold
-        # is rank deficient (notably the two-link case), physics becomes zero.
-        mean_gate = raw_gate.mean(dim=1, keepdim=True)
-        observability_gate = torch.where(
-            mean_gate > 0.0,
-            raw_gate / mean_gate.clamp_min(1e-8),
-            torch.zeros_like(raw_gate),
-        ).detach()
     information_fraction = None
     full_semantic_prediction = None
     if semantic_mode in {
@@ -7971,52 +7866,11 @@ def crossfit_tail_loss(
             model.last_crossfit_budget_violation = (
                 semantic_budget_violation.mean().detach()
             )
-        projection_errors = output.projection_errors
-        if crossfit_error_mode is not None:
-            per_link_errors = model._per_link_projection_error(
-                output.predicted_dfs, target_dfs, mode=str(crossfit_error_mode)
-            )
-            projection_errors = per_link_errors[..., fold_index]
-        if str(config.get("pom_crossfit_projection_mode", "posterior_mean")) == "softmin":
-            projection_temperature = max(
-                float(config.get("pom_crossfit_projection_temperature", 0.01)), 1e-5
-            )
-            projection = -projection_temperature * (
-                torch.logsumexp(
-                    -projection_errors / projection_temperature, dim=1
-                )
-                - math.log(projection_errors.shape[1])
-            )
-        else:
-            projection = (
-                output.operator_weights.detach() * projection_errors
-            ).sum(dim=1)
-        if observability_gate is not None:
-            projection = projection * observability_gate[:, fold_index]
-        if reliability is not None:
-            floor = float(config.get("v711_reliability_floor", 0.1))
-            if bool(config.get("v714_reliability_continuation", False)):
-                progress = float(config.get("_training_progress", 0.0))
-                recovery_start = float(config.get("v714_recovery_start", 0.375))
-                end_floor = float(config.get("v714_end_floor", 1.0))
-                if progress > recovery_start:
-                    fraction = (progress - recovery_start) / max(
-                        1.0 - recovery_start, 1e-6
-                    )
-                    floor = (1.0 - fraction) * floor + fraction * end_floor
-            physical_gate = floor + (1.0 - floor) * reliability[:, fold_index]
-            projection = physical_gate * projection
         fold_risk = classification_weight * classification
         if information_fraction is not None:
             fold_risk = fold_risk + float(
                 config.get("pom_crossfit_semantic_budget_weight", 1.0)
             ) * semantic_budget_violation
-        # A disabled physical term must be absent from the computation graph,
-        # not multiplied by zero.  A rank-deficient LOO prediction may contain
-        # a non-finite auxiliary projection error; ``0 * NaN`` would otherwise
-        # poison the intended semantic-only cross-fit objective.
-        if projection_weight != 0.0:
-            fold_risk = fold_risk + projection_weight * projection
         fold_risks.append(fold_risk)
     risks = torch.stack(fold_risks, dim=1)
     temperature = max(float(config.get("pom_crossfit_temperature", 0.2)), 1e-4)
@@ -8626,7 +8480,7 @@ def evaluate(model, loader, config, device, use_amp: bool):
                     pair_ids=pair_ids,
                     projection_path_target=path_target,
                 )
-            loss, classification, projection, _ = losses(output, labels, config)
+            loss, classification, projection = losses(output, labels, config)
         count = labels.numel()
         totals["loss"] += float(loss.item()) * count
         totals["classification"] += float(classification.item()) * count
@@ -9715,7 +9569,7 @@ def train_pom(
     best_state = None
     start = time.time()
     window = dict(
-        loss=0.0, cls=0.0, proj=0.0, div=0.0,
+        loss=0.0, cls=0.0, proj=0.0,
         joint_motion_envelope=0.0,
         crossfit=0.0, isolated_semantic_fiber_loo=0.0,
         loo_phase=0.0, full_phase=0.0,
@@ -10074,7 +9928,7 @@ def train_pom(
                 projection_sample_weight = (~has_observable_loo).to(
                     output.projection_errors.dtype
                 )
-            loss, classification, projection, diversity = losses(
+            loss, classification, projection = losses(
                 output,
                 labels,
                 config,
@@ -10884,9 +10738,6 @@ def train_pom(
                 held_out_indices = None
                 if fold_budget < pair_ids.shape[1]:
                     incompatible = {
-                        "pom_crossfit_projection_weight": float(
-                            config.get("pom_crossfit_projection_weight", 0.0)
-                        ),
                         "pom_loo_phase_weight": float(
                             config.get("pom_loo_phase_weight", 0.0)
                         ),
@@ -12530,7 +12381,6 @@ def train_pom(
         window["loss"] += float(reported_loss.item()) * count
         window["cls"] += float(classification.item()) * count
         window["proj"] += float(projection.item()) * count
-        window["div"] += float(diversity.item()) * count
         window["joint_motion_envelope"] += float(
             joint_motion_envelope.item()
         ) * count
@@ -13009,7 +12859,6 @@ def train_pom(
                 "train_loss": window["loss"] / samples,
                 "train_classification_loss": window["cls"] / samples,
                 "train_projection_loss": window["proj"] / samples,
-                "train_diversity_loss": window["div"] / samples,
                 "train_joint_motion_envelope_loss": (
                     window["joint_motion_envelope"] / samples
                 ),

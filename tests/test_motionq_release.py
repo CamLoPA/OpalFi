@@ -28,7 +28,6 @@ def test_public_configuration_is_the_final_h4_protocol() -> None:
     config = yaml.safe_load((ROOT / "configs" / "widar_w2_o1.yaml").read_text())
     assert config["pom_operator_particles"] == 4
     assert config["pom_crossfit_weight"] == 0.35
-    assert config["pom_diversity_loss_weight"] == 0.0
     assert config["target_report_start_step"] == 12168
     assert config["target_report_epochs"] == 5
     removed_compatibility_fields = {
@@ -47,6 +46,10 @@ def test_public_configuration_is_the_final_h4_protocol() -> None:
         "pom_stopped_flow_mode",
         "pom_m6_measure_dynamics_weight",
         "pom_m6_measure_dynamics_mode",
+        "pom_projection_error_mode",
+        "pom_diversity_loss_weight",
+        "pom_crossfit_projection_weight",
+        "pom_robust_rho",
         "lr_milestones",
         "epochs",
     }
@@ -66,6 +69,18 @@ def test_projection_posterior_switch_is_absent() -> None:
         text = path.read_text(encoding="utf-8")
         assert removed_name not in text
         assert removed_key not in text
+
+
+def test_removed_auxiliary_losses_are_absent() -> None:
+    sources = (ROOT / "training.py", ROOT / "src" / "pom_model.py")
+    removed_names = (
+        "diversity" + "_loss",
+        "crossfit" + "_projection_weight",
+    )
+    for path in sources:
+        text = path.read_text(encoding="utf-8")
+        for name in removed_names:
+            assert name not in text
 
 
 def test_widar_h4_anchor_centers() -> None:

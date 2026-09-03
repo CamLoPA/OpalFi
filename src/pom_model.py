@@ -4237,7 +4237,6 @@ class POMOutput:
     predicted_dfs: torch.Tensor
     motion_weights: torch.Tensor
     motion_velocities: torch.Tensor
-    diversity_loss: torch.Tensor
     # Known view geometry used by parameter-free quotient laws.  These are
     # detached deployment coordinates, not learned semantic features.
     view_quotient_vectors: Optional[torch.Tensor] = None
@@ -16440,7 +16439,7 @@ class ContinuousPOMNet(nn.Module):
         rx_coords: torch.Tensor,
         link_mask: torch.Tensor,
         target_dfs: Optional[torch.Tensor] = None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         if self.operator_proposal_uses_rx_geometry:
             operator_input = torch.cat(
                 (pair_features, self._encode_rx_coordinates(rx_coords)), dim=-1
@@ -16562,7 +16561,6 @@ class ContinuousPOMNet(nn.Module):
                 dim=-1, keepdim=True
             ).clamp_min(1e-6)
             prior_logits = raw[..., 4]
-            diversity = self._particle_diversity(positions, orientations)
         elif self.operator_particle_mode == "orientation_orbit":
             base_position = self.position_center + self.position_half_range * torch.tanh(
                 raw[:, :2]
@@ -16582,9 +16580,6 @@ class ContinuousPOMNet(nn.Module):
                 (cosine * bx - sine * by, sine * bx + cosine * by), dim=-1
             )
             prior_logits = raw[:, 4:]
-            # Diversity is guaranteed by construction and therefore needs no
-            # auxiliary repulsion loss (which would be a constant here).
-            diversity = raw.new_zeros(())
         elif self.operator_particle_mode == "fixed_orientation_grid":
             base_position = self.position_center + self.position_half_range * torch.tanh(
                 raw[:, :2]
@@ -16599,8 +16594,6 @@ class ContinuousPOMNet(nn.Module):
                 (torch.cos(angles), torch.sin(angles)), dim=-1
             ).unsqueeze(0).expand(raw.shape[0], -1, -1)
             prior_logits = raw[:, 2:]
-            # The grid is a fixed quadrature, not a set of learnable particles.
-            diversity = raw.new_zeros(())
         elif self.operator_particle_mode == "axial_haar_grid":
             # The hidden direction is not observed and no independently
             # calibrated radio likelihood is available to identify it.  Use
@@ -16623,7 +16616,6 @@ class ContinuousPOMNet(nn.Module):
             prior_logits = raw.new_zeros(
                 raw.shape[0], self.num_operator_particles
             )
-            diversity = raw.new_zeros(())
         elif self.operator_particle_mode == "shared_state_cubature":
             # The state proposal is a label-isolated physical inference head.
             # Detaching its observation prevents category gradients from
@@ -16668,7 +16660,6 @@ class ContinuousPOMNet(nn.Module):
             prior_logits = physical_raw.new_zeros(
                 (physical_raw.shape[0], self.num_operator_particles)
             )
-            diversity = physical_raw.new_zeros(())
         elif self.operator_particle_mode == "shared_state_product_cubature":
             physical_raw = raw
             position_scale = 0.05 + 0.70 * torch.sigmoid(
@@ -16694,7 +16685,6 @@ class ContinuousPOMNet(nn.Module):
             prior_logits = physical_raw.new_zeros(
                 (physical_raw.shape[0], self.num_operator_particles)
             )
-            diversity = physical_raw.new_zeros(())
         else:
             raw = raw.view(pair_features.shape[0], self.num_operator_particles, 3)
             positions = self.position_center + self.position_half_range * torch.tanh(
@@ -16708,19 +16698,7 @@ class ContinuousPOMNet(nn.Module):
             # World-frame projection has no user-orientation parameter.  The
             # remaining hypotheses represent only uncertain reflector/user
             # positions, which genuinely change every bistatic Fresnel normal.
-            diversity = self._particle_diversity(positions, orientations)
-        return positions, orientations, prior_logits, diversity
-
-    def _particle_diversity(self, positions: torch.Tensor, orientations: torch.Tensor) -> torch.Tensor:
-        if self.num_operator_particles == 1:
-            return positions.new_zeros(())
-        pos = positions / self.position_half_range.clamp_min(1e-6)
-        pos_dist = torch.cdist(pos, pos).pow(2)
-        # Orientation is axial for many projections: use absolute dot product.
-        orient_sim = torch.einsum("bhc,bjc->bhj", orientations, orientations).abs()
-        eye = torch.eye(self.num_operator_particles, device=positions.device, dtype=torch.bool)
-        closeness = torch.exp(-pos_dist) * orient_sim
-        return closeness.masked_select(~eye.unsqueeze(0)).mean()
+        return positions, orientations, prior_logits
 
     def _projection_vectors(
         self,
@@ -43054,7 +43032,7 @@ class ContinuousPOMNet(nn.Module):
             )
         rx_coords = self.rx_coord_table[pair_ids]
         target_dfs = self._target_dfs_distribution(x_dfs)
-        positions, orientations, prior_logits, diversity = self._continuous_particles(
+        positions, orientations, prior_logits = self._continuous_particles(
             pair_features,
             rx_coords,
             link_mask,
@@ -45629,7 +45607,6 @@ class ContinuousPOMNet(nn.Module):
             predicted_dfs=predicted_dfs,
             motion_weights=reported_motion_weights,
             motion_velocities=semantic_velocities,
-            diversity_loss=diversity,
             view_quotient_vectors=q_vectors.detach(),
             view_quotient_link_mask=link_mask.detach(),
             latent_motion_activity=(
@@ -45942,7 +45919,6 @@ class ContinuousPOMNet(nn.Module):
             predicted_dfs=torch.cat([out.predicted_dfs for out in folds], dim=1),
             motion_weights=torch.cat([out.motion_weights for out in folds], dim=1),
             motion_velocities=torch.cat([out.motion_velocities for out in folds], dim=1),
-            diversity_loss=torch.stack([out.diversity_loss for out in folds]).mean(),
         )
 
     def forward_consensus(
@@ -46044,9 +46020,6 @@ class ContinuousPOMNet(nn.Module):
             motion_velocities=torch.cat(
                 [out.motion_velocities for out in proposals], dim=1
             ),
-            diversity_loss=torch.stack(
-                [out.diversity_loss for out in proposals]
-            ).mean(),
         )
 
     def forward_factorized(
@@ -46073,7 +46046,7 @@ class ContinuousPOMNet(nn.Module):
         b, n, _ = pair_features.shape
         link_mask = torch.ones(b, n, device=pair_features.device, dtype=pair_features.dtype)
         rx_coords = self.rx_coord_table[pair_ids]
-        positions, orientations, operator_prior, diversity = self._continuous_particles(
+        positions, orientations, operator_prior = self._continuous_particles(
             pair_features, rx_coords, link_mask
         )
         q_vectors = self._projection_vectors(positions, orientations, rx_coords)
@@ -46134,7 +46107,6 @@ class ContinuousPOMNet(nn.Module):
             predicted_dfs=predicted_dfs,
             motion_weights=expanded_motion_weights,
             motion_velocities=expanded_velocities,
-            diversity_loss=diversity,
         )
 
     def forward(

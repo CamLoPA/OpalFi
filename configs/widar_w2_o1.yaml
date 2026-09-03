@@ -166,12 +166,9 @@ pom_doppler_min_hz: -60.0
 pom_doppler_max_hz: 60.0
 pom_doppler_bins: 121
 pom_doppler_sigma_hz: 2.0
-pom_projection_error_mode: raw_dfs
-pom_diversity_loss_weight: 0.0
 pom_use_geometry_in_motion: true
 pom_crossfit_cvar: true
 pom_crossfit_weight: 0.35
-pom_crossfit_projection_weight: 0.0
 pom_crossfit_temperature: 0.2
 pom_motion_parameterization_mode: independent_velocity
 pom_motion_atom_distribution_mode: carrier_split_measure
@@ -181,4 +178,3 @@ precomputed_amp_rows: 30
 precomputed_phase_rows: 30
 precomputed_phase_row_start: 30
 primary_test_name: primary
-pom_robust_rho: 0.0

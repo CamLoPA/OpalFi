@@ -211,7 +211,6 @@ def install_model(
                 positions,
                 orientations,
                 context.new_zeros((batch, hypotheses)),
-                context.new_zeros(()),
             )
 
         def _marginalize(
