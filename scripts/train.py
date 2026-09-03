@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train M8 from a YAML experiment configuration."""
+"""Train MotionQ from a YAML experiment configuration."""
 
 from __future__ import annotations
 
