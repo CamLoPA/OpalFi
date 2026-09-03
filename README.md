@@ -46,11 +46,26 @@ Every auxiliary view retains exactly one link. Within each view, every hypothesi
 ## Repository layout
 
 ```text
-configs/                 Reproducible Widar task configurations
-MotionQ/                Dataset, model, objective, and training code
-matlab/                   Raw CSI to synchronized AP/DFS preprocessing
-scripts/                  Dataset validation and training entry points
-tests/                    Numerical, structural, and hygiene tests
+MotionQ/model.py          selected operator generator, hard Stage 2, and LOO
+MotionQ/cli.py            public training entry point
+training.py               frozen optimization/evaluation loop
+src/                      frozen encoder, motion decoder, and physics core
+configs/widar_w2_o1.yaml  H=4 Widar W2-o1 reference protocol
+matlab/                   Widar CSI preprocessing
+tests/                    source-identity and structural regression tests
+```
+
+## Verification
+
+```bash
+python -m compileall MotionQ src training.py scripts tests
+pytest -q
+```
+
+Before a full training run, validate the resolved sample counts:
+
+```bash
+python scripts/check_dataset.py --config configs/widar_w2_o1.yaml
 ```
 
 ## Installation
@@ -155,17 +170,3 @@ the canonical reference axis.
 Set `model.pretrained_backbone: false` for fully offline initialization.
 When it is `true`, torchvision may download pretrained ResNet-18 weights on
 the first run.
-
-## Verification
-
-```bash
-python -m compileall MotionQ scripts tests
-pytest -q
-```
-
-In MATLAB:
-
-```matlab
-addpath('matlab');
-run('tests/matlab/test_build_widar_ratio_dfs.m');
-```
