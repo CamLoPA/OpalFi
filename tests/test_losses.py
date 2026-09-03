@@ -4,7 +4,7 @@ import math
 
 import torch
 
-from m8_widar.losses import smooth_worst_single_link
+from MotionQ.losses import smooth_worst_single_link
 
 
 def test_smooth_worst_matches_definition() -> None:
