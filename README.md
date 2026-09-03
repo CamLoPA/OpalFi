@@ -1,6 +1,6 @@
-# 
+# MotionQ
 
- is a geometry-conditioned motion-measure model for WiFi CSI gesture recognition. This repository contains a compact, reproducible implementation and a MATLAB pipeline in Widar for converting raw Intel 5300 CSI into the synchronized amplitude/phase (AP) and Doppler-spectrum (DFS) inputs used by the model.
+MotionQ is a geometry-conditioned motion-measure model for WiFi CSI gesture recognition. This repository contains a compact, reproducible implementation and a MATLAB pipeline in Widar for converting raw Intel 5300 CSI into the synchronized amplitude/phase (AP) and Doppler-spectrum (DFS) inputs used by the model.
 
 The default release uses four operator hypotheses (`H=4`). Its only signal path is:
 
