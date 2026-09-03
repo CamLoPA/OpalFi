@@ -1,3 +1,0 @@
-recursive-include configs *.yaml
-recursive-include matlab *.m *.md
-include README.md LICENSE THIRD_PARTY_NOTICES.md requirements.txt REPRODUCIBILITY.json
