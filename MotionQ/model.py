@@ -1,5 +1,3 @@
-"""Current M8 architecture for Widar AP/DFS inputs."""
-
 from __future__ import annotations
 
 import math
