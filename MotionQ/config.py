@@ -1,4 +1,4 @@
-"""Configuration loading and validation for M8-Widar."""
+"""Configuration loading and validation."""
 
 from __future__ import annotations
 
