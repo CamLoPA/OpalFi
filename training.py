@@ -1546,7 +1546,7 @@ def losses(
     total = (
         float(config.get("pom_supervised_classification_weight", 1.0))
         * supervised_classification
-        + float(config.get("pom_projection_loss_weight", 2.0)) * projection
+        + float(config.get("pom_projection_loss_weight", 0.0)) * projection
         + float(config.get("pom_diversity_loss_weight", 0.01)) * diversity
     )
     if output.conditional_innovation_reconstruction_loss is not None:
@@ -9867,7 +9867,7 @@ def train_pom(
         stopped_flow_tail_activity=0.0,
         correct=0, samples=0,
     )
-    link_dropout = float(config.get("pom_link_dropout_probability", 0.5))
+    link_dropout = float(config.get("pom_link_dropout_probability", 0.0))
     strict_loo = bool(config.get("pom_strict_loo", False))
     hybrid_loo = bool(config.get("pom_hybrid_loo", False))
     if source_validation_disabled and (strict_loo or hybrid_loo):
@@ -11475,7 +11475,7 @@ def train_pom(
                 loss = (
                     loss
                     + float(config.get("pom_crossfit_weight", 0.5)) * crossfit
-                    + float(config.get("pom_operator_tail_weight", 0.25)) * operator_tail
+                    + float(config.get("pom_operator_tail_weight", 0.0)) * operator_tail
                 )
                 loo_phase_weight = float(
                     config.get("pom_loo_phase_weight", 0.0)
@@ -14146,11 +14146,6 @@ if __name__ == "__main__":
     parser.add_argument("--v24-credible-temperature", type=float, default=None)
     parser.add_argument("--v24-max-physical-mass", type=float, default=None)
     parser.add_argument("--model-version", default=None)
-    parser.add_argument(
-        "--use-projection-posterior",
-        action=argparse.BooleanOptionalAction,
-        default=None,
-    )
     parser.add_argument("--output-dir", default=None)
     args = parser.parse_args()
     train_layouts_override = (
@@ -14260,7 +14255,6 @@ if __name__ == "__main__":
             "v24_credible_temperature": args.v24_credible_temperature,
             "v24_max_physical_mass": args.v24_max_physical_mass,
             "pom_model_version": args.model_version,
-            "pom_use_projection_posterior": args.use_projection_posterior,
             "output_dir": args.output_dir,
         },
     )

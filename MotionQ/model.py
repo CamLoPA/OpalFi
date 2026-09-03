@@ -144,7 +144,6 @@ def install_model(
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__(*args, **kwargs)
             require(self.num_operator_particles == hypotheses, "hypothesis-count drift")
-            require(not self.use_projection_posterior, "projection posterior must be off")
             del self.operator_regressor
 
             set_dim = 192

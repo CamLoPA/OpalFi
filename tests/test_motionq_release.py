@@ -33,6 +33,28 @@ def test_public_configuration_is_the_final_h4_protocol() -> None:
     assert config["pom_diversity_loss_weight"] == 0.0
     assert config["target_report_start_step"] == 12168
     assert config["target_report_epochs"] == 5
+    internal_fixed_defaults = {
+        "pom_link_dropout_probability",
+        "pom_operator_tail_weight",
+        "pom_projection_loss_weight",
+        "pom_use_projection_posterior",
+        "pom_motion_semantic_fiber_dim",
+    }
+    assert internal_fixed_defaults.isdisjoint(config)
+
+
+def test_projection_posterior_switch_is_absent() -> None:
+    sources = (
+        ROOT / "training.py",
+        ROOT / "src" / "pom_model.py",
+        ROOT / "MotionQ" / "model.py",
+    )
+    removed_name = "use_" + "projection_posterior"
+    removed_key = "pom_" + removed_name
+    for path in sources:
+        text = path.read_text(encoding="utf-8")
+        assert removed_name not in text
+        assert removed_key not in text
 
 
 def test_widar_h4_anchor_centers() -> None:

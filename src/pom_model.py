@@ -6570,7 +6570,7 @@ class ContinuousPOMNet(nn.Module):
         three_support_zero_third_moment: bool = False,
         task_motion_dim: int = 2,
         k3_out_of_plane_fiber_mode: str = "none",
-        motion_semantic_fiber_dim: int = 6,
+        motion_semantic_fiber_dim: int = 0,
         isolated_semantic_fiber_dim: int = 0,
         isolated_semantic_fiber_hidden: int = 32,
         isolated_semantic_residual_max_norm: float = 1.0,
@@ -6605,7 +6605,6 @@ class ContinuousPOMNet(nn.Module):
         motion_edge_jitter_mix: float = 0.0,
         factorized_particles: bool = False,
         num_motion_hypotheses: int = 4,
-        use_projection_posterior: bool = True,
         proposal_verifier_mode: str = "none",
         use_geometry_in_motion: bool = True,
         projection_error_mode: str = "raw_dfs",
@@ -7032,7 +7031,6 @@ class ContinuousPOMNet(nn.Module):
         self.operator_fiber_strength = float(operator_fiber_strength)
         self.factorized_particles = bool(factorized_particles)
         self.num_motion_hypotheses = int(num_motion_hypotheses)
-        self.use_projection_posterior = bool(use_projection_posterior)
         self.proposal_verifier_mode = str(proposal_verifier_mode)
         if self.proposal_verifier_mode not in {"none", "cut_gibbs"}:
             raise ValueError(
@@ -9253,13 +9251,12 @@ class ContinuousPOMNet(nn.Module):
             or self.motion_generator_mode != "flat"
             or self.motion_fusion_mode
             not in {"mean", "evidence_csmi_posterior"}
-            or self.use_projection_posterior
         ):
             raise ValueError(
                 "The controlled K3 out-of-plane fiber requires planar K3, "
                 "three_support_central_moments, flat generation, mean or "
-                "evidence_csmi_posterior link fusion, and no projection "
-                "posterior.  Under E-CSMI the analytic update acts only on "
+                "evidence_csmi_posterior link fusion. Under E-CSMI the "
+                "analytic update acts only on "
                 "the observable planar marginal; the conditional fiber is "
                 "carried through unchanged."
             )
@@ -9274,12 +9271,11 @@ class ContinuousPOMNet(nn.Module):
             not task_3d_pair
             or self.motion_generator_mode != "flat"
             or self.motion_fusion_mode != "mean"
-            or self.use_projection_posterior
         ):
             raise ValueError(
                 "The controlled 3-D task-coordinate gate currently requires "
-                "flat K3, mean fusion and no projection posterior.  This "
-                "prevents an unimplemented third coordinate from silently "
+                "flat K3 and mean fusion. This prevents an unimplemented "
+                "third coordinate from silently "
                 "entering a two-dimensional physical operator."
             )
         if (
@@ -42804,7 +42800,8 @@ class ContinuousPOMNet(nn.Module):
         )
         temperature = max(temperature, 1e-6)
         log_prior = torch.log_softmax(prior_logits, dim=-1)
-        posterior_errors = errors if self.use_projection_posterior else torch.zeros_like(errors)
+        # MotionQ does not use projection error to reweight operator hypotheses.
+        score_adjustment = torch.zeros_like(errors)
         if self.proposal_verifier_mode == "cut_gibbs":
             # A cut posterior is a read-only verifier over complete semantic
             # proposals.  Candidate errors can have very different absolute
@@ -42813,20 +42810,20 @@ class ContinuousPOMNet(nn.Module):
             # identifiable without a calibrated radio-noise model.  Studentize
             # that finite candidate set and detach it so class labels cannot
             # reshape the physical score through the mixture weights.
-            detached_errors = posterior_errors.detach()
+            detached_errors = score_adjustment.detach()
             centered_errors = detached_errors - detached_errors.mean(
                 dim=-1, keepdim=True
             )
             candidate_scale = torch.sqrt(
                 centered_errors.square().mean(dim=-1, keepdim=True)
             )
-            posterior_errors = torch.where(
+            score_adjustment = torch.where(
                 candidate_scale > 1e-6,
                 centered_errors / candidate_scale.clamp_min(1e-6),
                 torch.zeros_like(centered_errors),
             )
             temperature = 1.0
-        joint_energy = log_prior - posterior_errors / temperature
+        joint_energy = log_prior - score_adjustment / temperature
         log_weights = joint_energy - torch.logsumexp(joint_energy, dim=-1, keepdim=True)
         weights = log_weights.exp()
         evidence = -temperature * torch.logsumexp(joint_energy, dim=-1)
@@ -46216,9 +46213,7 @@ def pom_model_from_config(
         k3_out_of_plane_fiber_mode=str(
             config.get("pom_k3_out_of_plane_fiber_mode", "none")
         ),
-        motion_semantic_fiber_dim=int(
-            config.get("pom_motion_semantic_fiber_dim", 6)
-        ),
+        motion_semantic_fiber_dim=int(config.get("pom_motion_semantic_fiber_dim", 0)),
         isolated_semantic_fiber_dim=int(
             config.get("pom_isolated_semantic_fiber_dim", 0)
         ),
@@ -46319,9 +46314,6 @@ def pom_model_from_config(
         ),
         factorized_particles=bool(config.get("pom_factorized_particles", False)),
         num_motion_hypotheses=int(config.get("pom_motion_hypotheses", 4)),
-        use_projection_posterior=bool(
-            config.get("pom_use_projection_posterior", True)
-        ),
         proposal_verifier_mode=str(
             config.get("pom_proposal_verifier_mode", "none")
         ),

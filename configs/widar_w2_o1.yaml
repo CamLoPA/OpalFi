@@ -186,7 +186,6 @@ pom_doppler_max_hz: 60.0
 pom_doppler_bins: 121
 pom_doppler_sigma_hz: 2.0
 pom_projection_error_mode: raw_dfs
-pom_projection_loss_weight: 0.0
 pom_diversity_loss_weight: 0.0
 pom_use_geometry_in_motion: true
 pom_strict_loo: false
@@ -196,9 +195,7 @@ pom_crossfit_weight: 0.35
 pom_crossfit_classification_weight: 1.0
 pom_crossfit_projection_weight: 0.0
 pom_crossfit_temperature: 0.2
-pom_operator_tail_weight: 0.0
 pom_operator_tail_consistency_weight: 0.0
-pom_link_dropout_probability: 0.0
 pom_consensus_particles: false
 pom_factorized_particles: false
 pom_contrastive_weight: 0.0
@@ -217,7 +214,6 @@ pom_projection_renderer_mode: atom_mixture
 pom_projection_atom_assimilation_mode: none
 pom_temporal_evidence_mode: none
 pom_stopped_flow_mode: none
-pom_motion_semantic_fiber_dim: 0
 pom_m6_measure_dynamics_weight: 0.0
 epochs: 40
 lr_milestones:
@@ -235,5 +231,4 @@ pom_robust_rho: 0.0
 pom_motion_geometry_conditioning: hard_harmonic_no_free_branch
 pom_loo_objective: each_fold_retains_exactly_one_link
 pom_m6_measure_dynamics_mode: none
-pom_use_projection_posterior: false
 pom_operator_compatibility_weight: 0.0
