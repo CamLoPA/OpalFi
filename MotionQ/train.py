@@ -1,5 +1,3 @@
-"""Fixed-step, selection-free training for M8-Widar."""
-
 from __future__ import annotations
 
 import json
