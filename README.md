@@ -53,14 +53,3 @@ with torch.inference_mode():
 Provide a compatible trained state dictionary and its class order. `receiver_xy.csv` is a user-supplied file with one `(x, y)` row per receiver, in metres relative to the transmitter and in the same order as the input files. Use the carrier frequency and position scale from the training configuration if they differ from the constructor defaults.
 
 The model accepts one to six links per event. For batched inputs, AP and DFS have shapes `[batch, links, 60, 224]` and `[batch, links, 121, 224]`. An optional Boolean `link_mask` of shape `[batch, links]` marks active links; each event must have at least one. `forward` returns fused class log-probabilities. `forward_with_supports` also returns per-hypothesis logits and latent supports, which are not ground-truth body trajectories.
-
-## Release verification
-
-The released Python preprocessing and model code were checked on two Widar tasks using the original test sets and trained weights. We evaluated epochs 36–40 for each of three seeds, averaged those epochs within each seed, and report the mean and standard deviation across seeds.
-
-| Test protocol | Archived accuracy | Release accuracy |
-| --- | ---: | ---: |
-| W5: train on `o3`, test on `o1` | 71.55 ± 1.97% | 71.55 ± 1.97% |
-| W6: train on `o2` and `o5`, test on `o1` | 85.08 ± 0.88% | 85.08 ± 0.88% |
-
-All fused class predictions matched the archived predictions. This check used preprocessed receiver recordings; it did not repeat training or rerun raw MATLAB preprocessing.
